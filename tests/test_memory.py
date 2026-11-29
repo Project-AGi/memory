@@ -51,3 +51,11 @@ def test_scoring_ranks_relevant_first():
 
 def test_terms_drops_stopwords():
     assert scoring.terms('the state of the mug and me') == ['state', 'mug']
+
+
+def test_normalize_preserves_zero_timestamp_and_rejects_nonfinite_numbers():
+    assert api.normalize({'text': 'epoch', 'ts': 0}, now=123)['ts'] == 0
+    for field in ('ts', 'importance'):
+        for value in (float('nan'), float('inf'), float('-inf')):
+            with pytest.raises(ValueError, match='finite'):
+                api.normalize({'text': 'invalid', field: value})

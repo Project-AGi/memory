@@ -23,14 +23,15 @@ class JournalBackend(MemoryBackend):
         self.entries: list[dict] = []
         self._dirty = False
         if self.path.exists():
-            with open(self.path, encoding='utf-8') as f:
+            with open(self.path, 'rb') as f:
                 for line in f:
-                    line = line.strip()
-                    if line:
+                    if line.strip():
                         try:
-                            self.entries.append(json.loads(line))
-                        except json.JSONDecodeError:
-                            continue  # torn last line from a crash: skip
+                            entry = json.loads(line.decode('utf-8'))
+                        except (UnicodeDecodeError, json.JSONDecodeError):
+                            continue  # A crash can tear either JSON or a UTF-8 character.
+                        if isinstance(entry, dict):
+                            self.entries.append(entry)
 
     def append(self, entry):
         stored = normalize(entry)

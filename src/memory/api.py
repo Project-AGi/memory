@@ -6,6 +6,7 @@ Backends store `Entry` dicts; the only writer is the owning agent process
 """
 from __future__ import annotations
 
+import math
 import time
 from abc import ABC, abstractmethod
 
@@ -26,13 +27,18 @@ def normalize(entry, *, now=None) -> dict:
     """Fill defaults and validate one entry; raises ValueError on garbage."""
     if not isinstance(entry, dict):
         raise ValueError('Entry must be a dict')
+    timestamp = entry.get('ts')
+    timestamp = float(timestamp if timestamp is not None else (now if now is not None else time.time()))
+    importance = float(entry.get('importance', 0.5))
+    if not math.isfinite(timestamp) or not math.isfinite(importance):
+        raise ValueError('Timestamp and importance must be finite numbers')
     out = {
-        'ts': float(entry.get('ts') or (now if now is not None else time.time())),
+        'ts': timestamp,
         'agent': str(entry.get('agent') or 'unknown'),
         'kind': entry.get('kind') or 'event',
         'text': str(entry.get('text') or '').strip(),
         'tags': [str(t) for t in (entry.get('tags') or [])],
-        'importance': min(1.0, max(0.0, float(entry.get('importance', 0.5)))),
+        'importance': min(1.0, max(0.0, importance)),
         'meta': dict(entry.get('meta') or {}),
     }
     if out['kind'] not in KINDS:
