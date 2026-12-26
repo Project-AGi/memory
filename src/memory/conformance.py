@@ -4,7 +4,7 @@ Future backends (vector stores, a ROS2-wrapped server) implement the same
 factory and get the whole suite for free:
 
     from memory.conformance import run_all
-    run_all("my-backend", lambda: MyBackend(...))
+    run_all("my-backend", lambda reopen=None: MyBackend(path=reopen or new_path()))
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ def run_all(name, factory):
     """Assert the full contract against a freshly created backend.
 
     factory() -> open backend; factory(reopen=path) -> reopened at same data.
-    Simple factories should ignore the argument and build a temp store.
+    The factory must reopen the supplied path when it is provided.
     """
     from . import api
     assert callable(factory)
@@ -61,7 +61,7 @@ def run_all(name, factory):
         ts_before = backend.recent(limit=1)[0]['ts']
         path = getattr(backend, 'path', None)
         backend.close()
-        reopened = (type(backend)(path) if path is not None else factory())
+        reopened = (factory(reopen=path) if path is not None else factory())
         try:
             again = reopened.search('snow')
             assert any('snow' in e['text'].lower() for e in again), \
@@ -83,9 +83,9 @@ def bundled_factories():
     from .sqlite_store import SqliteBackend
 
     def journal_factory(reopen=None):
-        return JournalBackend(Path(tempfile.mkdtemp()) / 'mem.jsonl')
+        return JournalBackend(reopen if reopen is not None else Path(tempfile.mkdtemp()) / 'mem.jsonl')
 
     def sqlite_factory(reopen=None):
-        return SqliteBackend(Path(tempfile.mkdtemp()) / 'mem.db')
+        return SqliteBackend(reopen if reopen is not None else Path(tempfile.mkdtemp()) / 'mem.db')
 
     return {'journal': journal_factory, 'sqlite': sqlite_factory}
